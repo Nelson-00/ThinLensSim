@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<!--
+  Simulateur de lentille mince
+  Auteur : Nelson Glardon
+  Licence : usage pédagogique non commercial autorisé.
+  Voir LICENSE.md et NOTICE.md pour les conditions de partage.
+-->
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulateur de lentille mince</title>
+  <style>
+    /* Palette de couleurs  */
+    :root {
+      --bg: #09101c;
+      --panel: #0f172a;
+      --panel-2: #162033;
+      --panel-3: #1b2940;
+      --text: #e5eefc;
+      --muted: #94a8c7;
+      --accent: #7dd3fc;
+      --accent-2: #34d399;
+      --accent-3: #c084fc;
+      --line: rgba(148, 163, 184, 0.18);
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    
+    /* Inclure les bordures et le padding dans la taille d'un objet */
+    * {
+      box-sizing: border-box;
+    }
+
+    /* Background de la page */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top right, rgba(125, 211, 252, 0.16), transparent 28%),
+        radial-gradient(circle at bottom left, rgba(192, 132, 252, 0.14), transparent 24%),
+        linear-gradient(180deg, #040913 0%, #09101c 100%);
+    }
+    
+    /* Divise en une barre latérale (avec les contrôles) de 350px, et le reste de l'espace dispoible à droite */
+    .app {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      padding: 20px 18px 24px;
+      background: rgba(9, 16, 28, 0.95);
+      border-right: 1px solid var(--line);
+      overflow: auto;
+      backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.45rem;
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 0.95rem;
+      color: #d8e2f5;
+    }
+
+    p,
+    label,
+    .small,
+    li {
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+
+    .control {
+      margin: 12px 0 0;
+      padding: 12px;
+      background: linear-gradient(180deg, rgba(22, 32, 51, 0.92), rgba(15, 23, 42, 0.9));
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+    }
+
+    .row > *:first-child {
+      flex: 1;
+    }
+
+    .option-group {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .option-group:first-of-type {
+      margin-top: 10px;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .option-title {
+      margin: 0 0 6px;
+      color: #dbe7f8;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #7dd3fc;
+    }
+
+    input[type="number"],
+    button {
+      background: var(--panel-3);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font: inherit;
+    }
+
+    input[type="number"] {
+      width: 78px;
+    }
+
+    button {
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    button:hover {
+      border-color: rgba(125, 211, 252, 0.7);
+      transform: translateY(-1px);
+    }
+
+    .badge {
+      display: inline-block;
+      margin: 0 8px 8px 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: #d6ecff;
+      background: rgba(125, 211, 252, 0.12);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      margin-top: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 3px;
+      border-radius: 999px;
+      background: white;
+    }
+
+    .kpi {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .kpi div {
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--line);
+    }
+
+    .kpi strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #e7effc;
+      font-size: 0.9rem;
+    }
+
+    .kpi span sub {
+      font-size: 0.72em;
+      vertical-align: baseline;
+      position: relative;
+      bottom: -0.2em;
+    }
+
+    .help {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.22);
+      color: #fde68a;
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: minmax(500px, 68vh) auto;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .bottom {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(320px, 1fr));
+      align-items: start;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .eye-column {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .eye-panel {
+      min-height: 320px;
+    }
+
+    .info-panel {
+      min-height: 320px;
+    }
+
+    .panel-note {
+      padding: 0 6px 2px;
+      color: var(--muted);
+      font-size: 0.93rem;
+      line-height: 1.4;
+      min-height: 1.4em;
+    }
+
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(circle at top right, rgba(125, 211, 252, 0.12), transparent 25%),
+        linear-gradient(180deg, rgba(25, 36, 54, 0.94), rgba(15, 23, 37, 0.96));
+    }
+
+    .view-title {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      z-index: 2;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(2, 6, 23, 0.54);
+      color: #d7e4fb;
+      font-size: 0.92rem;
+      backdrop-filter: blur(8px);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .info-scroll {
+      padding: 54px 16px 16px;
+    }
+
+    .info-panel .kpi {
+      margin-top: 0;
+    }
+
+    .info-panel .help {
+      margin-top: 14px;
+    }
+
+    .site-footer {
+      grid-column: 1 / -1;
+      padding: 8px 12px 12px;
+      color: rgba(148, 168, 199, 0.72);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    @media (max-width: 1140px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .main {
+        grid-template-rows: minmax(420px, 54vh) auto;
+      }
+
+      .bottom {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h1>Simulateur de lentille mince</h1>
+
+      <div class="control">
+        <div class="row"><strong>Mode de lentille</strong></div>
+        <div class="row">
+          <label><input type="radio" name="lensType" value="conv" checked> Convergente</label>
+          <label><input type="radio" name="lensType" value="div"> Divergente</label>
+        </div>
+        <div class="row">
+          <label for="focalSlider">Focale |f| = <span id="focalValue"></span> cm</label>
+        </div>
+        <input id="focalSlider" type="range" min="4" max="30" step="0.5" value="14" />
+      </div>
+
+      <div class="control">
+        <div class="row">
+          <label for="rayCount">Nombre de rayons par point</label>
+          <input id="rayCount" type="number" min="1" max="15" step="1" value="5" />
+        </div>
+
+        <div class="option-group">
+          <div class="option-title">Points d'intérêt</div>
+          <div class="row">
+            <label><input type="checkbox" id="showTopPoint" checked> Montrer le point du haut</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showMidPoint" checked> Montrer le point du milieu</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showBottomPoint"> Montrer le point du bas</label>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-title">Rayons</div>
+          <div class="row">
+            <label><input type="checkbox" id="showConstruction" checked> Montrer les rayons principaux</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showFan" checked> Montrer l'éventail de rayons</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showEyeRay"> Montrer le rayon vers l'œil</label>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-title">Repères et plans</div>
+          <div class="row">
+            <label><input type="checkbox" id="showLabels" checked> Montrer les étiquettes et formules</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showScreen"> Montrer l'écran</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="showVirtualImage" checked> Montrer l'image calculée</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="control">
+        <div class="row">
+          <button id="resetBtn">Réinitialiser la scène</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background:#34d399"></span> Axe optique</div>
+        <div class="legend-item"><span class="swatch" style="background:#7dd3fc"></span> Lentille</div>
+        <div class="legend-item"><span class="swatch" style="background:rgba(251,191,36,0.85)"></span> Rayons du haut</div>
+        <div class="legend-item"><span class="swatch" style="background:#080d14; box-shadow: inset 0 0 0 1px rgba(226,232,240,0.36)"></span> Écran 2D</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="panel" id="scenePanel">
+        <div class="view-title">Scène optique</div>
+        <canvas id="sceneCanvas"></canvas>
+      </section>
+
+      <div class="bottom">
+        <div class="eye-column">
+          <section class="panel eye-panel">
+            <div class="view-title">Vue à travers la lentille</div>
+            <canvas id="eyeCanvas"></canvas>
+          </section>
+          <div class="panel-note" id="eyeDescription"></div>
+        </div>
+
+        <section class="panel info-panel">
+          <div class="view-title">Informations optiques</div>
+          <div class="info-scroll">
+            <div class="kpi">
+              <div><strong>Objet</strong><span id="doText"></span></div>
+              <div><strong>Image</strong><span id="diText"></span></div>
+              <div><strong>Grandissement</strong><span id="mText"></span></div>
+              <div><strong>Type d'image</strong><span id="imageTypeText"></span></div>
+              <div><strong>Échelle à l'écran</strong><span id="scaleText"></span></div>
+              <div><strong>Position de l'œil</strong><span id="eyeText"></span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      &copy; 2026 Nelson Glardon. Tous droits r&eacute;serv&eacute;s.
+    </footer>
+  </div>
+
+  <script>
+    const sceneCanvas = document.getElementById('sceneCanvas');
+    const eyeCanvas = document.getElementById('eyeCanvas');
+    const eyePanel = document.querySelector('.eye-panel');
+    const infoPanel = document.querySelector('.info-panel');
+    const eyeDescription = document.getElementById('eyeDescription');
+    const sceneCtx = sceneCanvas.getContext('2d');
+    const eyeCtx = eyeCanvas.getContext('2d');
+
+    const focalSlider = document.getElementById('focalSlider');
+    const rayCountInput = document.getElementById('rayCount');
+    const showTopPoint = document.getElementById('showTopPoint');
+    const showMidPoint = document.getElementById('showMidPoint');
+    const showBottomPoint = document.getElementById('showBottomPoint');
+    const showConstruction = document.getElementById('showConstruction');
+    const showFan = document.getElementById('showFan');
+    const showEyeRay = document.getElementById('showEyeRay');
+    const showLabels = document.getElementById('showLabels');
+    const showScreen = document.getElementById('showScreen');
+    const showVirtualImage = document.getElementById('showVirtualImage');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const focalValue = document.getElementById('focalValue');
+    const doText = document.getElementById('doText');
+    const diText = document.getElementById('diText');
+    const mText = document.getElementById('mText');
+    const imageTypeText = document.getElementById('imageTypeText');
+    const scaleText = document.getElementById('scaleText');
+    const eyeText = document.getElementById('eyeText');
+
+    const CONFIG = {
+      aperture: 18,
+      lensHeight: 28,
+      minZoom: 4,
+      maxZoom: 34,
+      screenDepth: 5.4,
+      screenHeight: 40,
+      screenSkew: 0,
+      eyeRadius: 4.2,
+      opticalRenderPxPerCm: 10,
+      screenExposure: 1.0,
+      maxBlurRadiusPx: 100,
+      eyeProjectionPx: 180,
+      topBarPadding: 24,
+      bottomBarPadding: 26,
+      sceneTextOffsetX: 176,
+    };
+
+    const state = {
+      lensX: 0,
+      lensType: 'conv',
+      focalAbs: 14,
+      objectX: -42,
+      objectHeight: 13,
+      screenX: 42,
+      eyeX: 74,
+      dragging: null,
+      dragPointer: null,
+      camera: {
+        centerX: 14,
+        centerY: 0,
+        pxPerCm: 9.5,
+      },
+    };
+
+    const optics = {
+      sourceCanvas: document.createElement('canvas'),
+      sharpCanvas: document.createElement('canvas'),
+      screenCanvas: document.createElement('canvas'),
+      sourceMeta: null,
+    };
+
+    function resizeCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function syncBottomPanels() {
+      const infoHeight = Math.ceil(infoPanel.getBoundingClientRect().height);
+      eyePanel.style.height = `${Math.max(260, infoHeight)}px`;
+    }
+
+    function resizeAll() {
+      syncBottomPanels();
+      resizeCanvas(sceneCanvas);
+      resizeCanvas(eyeCanvas);
+      draw();
+    }
+
+    window.addEventListener('resize', resizeAll);
+
+    function sceneSize() {
+      const rect = sceneCanvas.getBoundingClientRect();
+      return { w: rect.width, h: rect.height };
+    }
+
+    function eyeSize() {
+      const rect = eyeCanvas.getBoundingClientRect();
+      return { w: rect.width, h: rect.height };
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function ensureCanvasSize(canvas, width, height) {
+      const w = Math.max(1, Math.round(width));
+      const h = Math.max(1, Math.round(height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      return canvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    function signedFocal() {
+      return state.lensType === 'conv' ? state.focalAbs : -state.focalAbs;
+    }
+
+    function worldToScene(pt) {
+      const { w, h } = sceneSize();
+      return {
+        x: (pt.x - state.camera.centerX) * state.camera.pxPerCm + w / 2,
+        y: h / 2 - (pt.y - state.camera.centerY) * state.camera.pxPerCm,
+      };
+    }
+
+    function sceneToWorld(pt) {
+      const { w, h } = sceneSize();
+      return {
+        x: (pt.x - w / 2) / state.camera.pxPerCm + state.camera.centerX,
+        y: (h / 2 - pt.y) / state.camera.pxPerCm + state.camera.centerY,
+      };
+    }
+
+    function worldVecToScreen(vec) {
+      return {
+        x: vec.x * state.camera.pxPerCm,
+        y: -vec.y * state.camera.pxPerCm,
+      };
+    }
+
+    function cmToPx(cm) {
+      return cm * state.camera.pxPerCm;
+    }
+
+    function extendLineToX(p1, p2, targetX) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      if (Math.abs(dx) < 1e-9) {
+        return { x: targetX, y: p2.y };
+      }
+      const t = (targetX - p1.x) / dx;
+      return { x: targetX, y: p1.y + t * dy };
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
+    function drawTextWithSubscripts(ctx, text, x, y) {
+      const baseFont = ctx.font;
+      const fontMatch = /(\d+(?:\.\d+)?)px/.exec(baseFont);
+      const baseSize = fontMatch ? Number(fontMatch[1]) : 14;
+      const subFont = baseFont.replace(/(\d+(?:\.\d+)?)px/, `${(baseSize * 0.72).toFixed(2)}px`);
+      const subOffset = baseSize * 0.26;
+      const subscriptPattern = /([A-Za-zÀ-ÿŒœ]+)_\{([^}]+)\}/g;
+      let cursorX = x;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = subscriptPattern.exec(text))) {
+        const prefix = text.slice(lastIndex, match.index);
+        if (prefix) {
+          ctx.font = baseFont;
+          ctx.fillText(prefix, cursorX, y);
+          cursorX += ctx.measureText(prefix).width;
+        }
+
+        const base = match[1];
+        ctx.font = baseFont;
+        ctx.fillText(base, cursorX, y);
+        cursorX += ctx.measureText(base).width;
+
+        const sub = match[2];
+        ctx.font = subFont;
+        ctx.fillText(sub, cursorX, y + subOffset);
+        cursorX += ctx.measureText(sub).width + 1;
+        lastIndex = subscriptPattern.lastIndex;
+      }
+
+      const suffix = text.slice(lastIndex);
+      if (suffix) {
+        ctx.font = baseFont;
+        ctx.fillText(suffix, cursorX, y);
+      }
+
+      ctx.font = baseFont;
+    }
+
+    function allObjectPoints() {
+      return [
+        { x: state.objectX, y: state.objectHeight * 0.98, color: 'rgba(251,191,36,0.86)', name: 'haut' },
+        { x: state.objectX, y: state.objectHeight * 0.68, color: 'rgba(34,211,238,0.80)', name: 'milieu' },
+        { x: state.objectX, y: state.objectHeight * 0.28, color: 'rgba(244,114,182,0.78)', name: 'bas' },
+      ];
+    }
+
+    function objectPoints() {
+      const visibility = [
+        showTopPoint.checked,
+        showMidPoint.checked,
+        showBottomPoint.checked,
+      ];
+      return allObjectPoints().filter((_, index) => visibility[index]);
+    }
+
+    function solveImage() {
+      const f = signedFocal();
+      const doDist = state.lensX - state.objectX;
+      const eps = 1e-9;
+      let di;
+      if (Math.abs(1 / f - 1 / doDist) < eps) {
+        di = Infinity;
+      } else {
+        di = 1 / (1 / f - 1 / doDist);
+      }
+      const m = Number.isFinite(di) ? -di / doDist : Infinity;
+      return {
+        f,
+        doDist,
+        di,
+        m,
+        po: state.objectX - state.lensX,
+        pi: di,
+        imageX: state.lensX + di,
+      };
+    }
+
+    function imagePointForObjectPoint(pt) {
+      const sol = solveImage();
+      if (!Number.isFinite(sol.di)) return null;
+      return {
+        x: sol.imageX,
+        y: sol.m * pt.y,
+      };
+    }
+
+    function lensIntersectionsForPoint(samples) {
+      const arr = [];
+      const half = CONFIG.aperture / 2;
+      for (let i = 0; i < samples; i++) {
+        const t = samples === 1 ? 0.5 : i / (samples - 1);
+        arr.push(-half + t * CONFIG.aperture);
+      }
+      return arr;
+    }
+
+    function rayAfterLens(pt, yAtLens) {
+      const sol = solveImage();
+      const from = { x: state.lensX, y: yAtLens };
+      if (Number.isFinite(sol.di)) {
+        const imagePt = imagePointForObjectPoint(pt);
+        return {
+          from,
+          to: imagePt,
+          virtual: sol.di < 0,
+        };
+      }
+
+      const dx = state.lensX - pt.x;
+      const dy = yAtLens - pt.y;
+      return {
+        from,
+        to: {
+          x: state.lensX + 1000,
+          y: yAtLens + (dy / Math.max(1e-6, dx)) * 1000,
+        },
+        virtual: false,
+      };
+    }
+
+    function circleOfConfusionRadius(pt) {
+      const imgPt = imagePointForObjectPoint(pt);
+      if (!imgPt) return CONFIG.aperture * 0.5;
+      const dx = imgPt.x - state.lensX;
+      if (Math.abs(dx) < 1e-6) return CONFIG.aperture * 0.5;
+      return Math.abs(state.screenX - imgPt.x) * (CONFIG.aperture / 2) / Math.abs(dx);
+    }
+
+    function currentGridStep() {
+      const preferredPx = 58;
+      const candidates = [1, 2, 5, 10, 20, 50];
+      let best = 10;
+      let bestError = Infinity;
+      for (const step of candidates) {
+        const error = Math.abs(step * state.camera.pxPerCm - preferredPx);
+        if (error < bestError) {
+          best = step;
+          bestError = error;
+        }
+      }
+      return best;
+    }
+
+    function drawGrid(ctx) {
+      const { w, h } = sceneSize();
+      const step = currentGridStep();
+      const xMin = sceneToWorld({ x: 0, y: h }).x;
+      const xMax = sceneToWorld({ x: w, y: h }).x;
+      const yMin = sceneToWorld({ x: 0, y: h }).y;
+      const yMax = sceneToWorld({ x: 0, y: 0 }).y;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148,163,184,0.09)';
+      ctx.lineWidth = 1;
+
+      let startX = Math.floor(xMin / step) * step;
+      for (let x = startX; x <= xMax + step; x += step) {
+        const sx = worldToScene({ x, y: 0 }).x;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, h);
+        ctx.stroke();
+      }
+
+      let startY = Math.floor(yMin / step) * step;
+      for (let y = startY; y <= yMax + step; y += step) {
+        const sy = worldToScene({ x: 0, y }).y;
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(w, sy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(148,163,184,0.66)';
+      ctx.font = '12px sans-serif';
+      for (let x = startX; x <= xMax + step; x += step * 2) {
+        const pos = worldToScene({ x, y: 0 });
+        if (pos.x < 36 || pos.x > w - 24) continue;
+        ctx.fillText(`${x.toFixed(0)} cm`, pos.x + 4, h - 12);
+      }
+      ctx.restore();
+    }
+
+    function drawAxis(ctx) {
+      const { w } = sceneSize();
+      const axisA = worldToScene({ x: sceneToWorld({ x: 0, y: 0 }).x, y: 0 });
+      const axisB = worldToScene({ x: sceneToWorld({ x: w, y: 0 }).x, y: 0 });
+      ctx.save();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(axisA.x, axisA.y);
+      ctx.lineTo(axisB.x, axisB.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawScaleBar(ctx) {
+      const { w, h } = sceneSize();
+      const lengthCm = currentGridStep() * 2;
+      const px = cmToPx(lengthCm);
+      const x = w - px - 30;
+      const y = h - 24;
+      ctx.save();
+      ctx.strokeStyle = '#d7e4fb';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + px, y);
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x, y + 6);
+      ctx.moveTo(x + px, y - 6);
+      ctx.lineTo(x + px, y + 6);
+      ctx.stroke();
+      ctx.fillStyle = '#d7e4fb';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(`${lengthCm} cm`, x + px / 2 - 16, y - 8);
+      ctx.restore();
+    }
+
+    function drawLens(ctx) {
+      const halfH = CONFIG.lensHeight / 2;
+      const baseRim = clamp(0.38 + (30 - state.focalAbs) * 0.035, 0.38, 1.5);
+      const baseBulge = clamp(0.9 + (30 - state.focalAbs) * 0.065, 0.9, 2.8);
+      const rim = state.lensType === 'div'
+        ? clamp(baseRim * 2.2, 1.2, 3.8)
+        : baseRim;
+      const bulge = state.lensType === 'div'
+        ? clamp(baseBulge * 0.62, 0.7, rim * 0.76)
+        : baseBulge;
+
+      const topLeft = worldToScene({ x: state.lensX - rim, y: halfH });
+      const bottomLeft = worldToScene({ x: state.lensX - rim, y: -halfH });
+      const topRight = worldToScene({ x: state.lensX + rim, y: halfH });
+      const bottomRight = worldToScene({ x: state.lensX + rim, y: -halfH });
+      const topTip = worldToScene({ x: state.lensX, y: halfH });
+      const bottomTip = worldToScene({ x: state.lensX, y: -halfH });
+
+      const leftControl = worldToScene({
+        x: state.lensType === 'conv' ? state.lensX - bulge : state.lensX + bulge,
+        y: 0,
+      });
+      const rightControl = worldToScene({
+        x: state.lensType === 'conv' ? state.lensX + bulge : state.lensX - bulge,
+        y: 0,
+      });
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(125,211,252,0.20)';
+      ctx.strokeStyle = 'rgba(147,197,253,0.92)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (state.lensType === 'conv') {
+        ctx.moveTo(topTip.x, topTip.y);
+        ctx.quadraticCurveTo(rightControl.x, rightControl.y, bottomTip.x, bottomTip.y);
+        ctx.quadraticCurveTo(leftControl.x, leftControl.y, topTip.x, topTip.y);
+      } else {
+        ctx.moveTo(topLeft.x, topLeft.y);
+        ctx.lineTo(topRight.x, topRight.y);
+        ctx.quadraticCurveTo(rightControl.x, rightControl.y, bottomRight.x, bottomRight.y);
+        ctx.lineTo(bottomLeft.x, bottomLeft.y);
+        ctx.quadraticCurveTo(leftControl.x, leftControl.y, topLeft.x, topLeft.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const sheenTop = worldToScene({ x: state.lensX - rim * 0.15, y: halfH * 0.9 });
+      const sheenBot = worldToScene({ x: state.lensX - rim * 0.15, y: -halfH * 0.9 });
+      ctx.strokeStyle = 'rgba(224,242,254,0.42)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sheenTop.x, sheenTop.y);
+      ctx.lineTo(sheenBot.x, sheenBot.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFocalPoints(ctx) {
+      const left = state.lensX - state.focalAbs;
+      const right = state.lensX + state.focalAbs;
+      for (const x of [left, right]) {
+        const p = worldToScene({ x, y: 0 });
+        ctx.save();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f5d0fe';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('F', p.x + 7, p.y - 8);
+        ctx.restore();
+      }
+    }
+
+    function drawCandleModel(ctx, options = {}) {
+      const height = options.height ?? 100;
+      const width = options.width ?? (Math.abs(height) * 0.24);
+      const alpha = options.alpha ?? 1;
+      const withBase = options.withBase ?? true;
+      const unit = Math.max(Math.abs(height), Math.abs(width), 1);
+      const bodyHeight = Math.abs(height) * 0.62;
+      const flameHeight = Math.abs(height) * 0.38;
+      const wickHeight = Math.max(unit * 0.03, Math.abs(height) * 0.07);
+
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      if (height < 0) ctx.scale(1, -1);
+
+      if (withBase) {
+        ctx.strokeStyle = 'rgba(160,174,194,0.65)';
+        ctx.lineWidth = Math.max(unit * 0.015, width * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(-width * 0.72, 0);
+        ctx.lineTo(width * 0.72, 0);
+        ctx.stroke();
+      }
+
+      drawRoundedRectPath(ctx, -width * 0.42, 0, width * 0.84, bodyHeight, width * 0.18);
+      const waxGrad = ctx.createLinearGradient(0, 0, width * 0.55, bodyHeight);
+      waxGrad.addColorStop(0, '#fff7d6');
+      waxGrad.addColorStop(0.55, '#f3d68b');
+      waxGrad.addColorStop(1, '#c88b34');
+      ctx.fillStyle = waxGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,54,17,0.45)';
+      ctx.lineWidth = Math.max(unit * 0.012, width * 0.05);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      drawRoundedRectPath(ctx, -width * 0.23, bodyHeight * 0.1, width * 0.15, bodyHeight * 0.78, width * 0.06);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = Math.max(unit * 0.012, width * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(0, bodyHeight);
+      ctx.lineTo(0, bodyHeight + wickHeight);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(251,191,36,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, bodyHeight + flameHeight * 0.52, width * 0.35, flameHeight * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, bodyHeight + flameHeight);
+      ctx.bezierCurveTo(width * 0.25, bodyHeight + flameHeight * 0.72, width * 0.22, bodyHeight + flameHeight * 0.28, 0, bodyHeight + wickHeight * 0.32);
+      ctx.bezierCurveTo(-width * 0.22, bodyHeight + flameHeight * 0.28, -width * 0.25, bodyHeight + flameHeight * 0.72, 0, bodyHeight + flameHeight);
+      ctx.closePath();
+      const flameGrad = ctx.createLinearGradient(0, bodyHeight + wickHeight * 0.32, 0, bodyHeight + flameHeight);
+      flameGrad.addColorStop(0, '#fff7cc');
+      flameGrad.addColorStop(0.48, '#fbbf24');
+      flameGrad.addColorStop(1, '#f97316');
+      ctx.fillStyle = flameGrad;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, bodyHeight + flameHeight * 0.76);
+      ctx.bezierCurveTo(width * 0.08, bodyHeight + flameHeight * 0.63, width * 0.07, bodyHeight + flameHeight * 0.42, 0, bodyHeight + wickHeight * 0.62);
+      ctx.bezierCurveTo(-width * 0.07, bodyHeight + flameHeight * 0.42, -width * 0.08, bodyHeight + flameHeight * 0.63, 0, bodyHeight + flameHeight * 0.76);
+      ctx.closePath();
+      ctx.fillStyle = '#fef08a';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function renderSourceCandleRaster() {
+      const pxPerCm = CONFIG.opticalRenderPxPerCm;
+      const candleWidthCm = Math.max(2.4, state.objectHeight * 0.26);
+      const padXcm = candleWidthCm * 0.75;
+      const padTopCm = Math.max(0.7, state.objectHeight * 0.08);
+      const padBottomCm = 0.55;
+      const widthCm = candleWidthCm + padXcm * 2;
+      const heightCm = state.objectHeight + padTopCm + padBottomCm;
+      const ctx = ensureCanvasSize(optics.sourceCanvas, widthCm * pxPerCm, heightCm * pxPerCm);
+      const baseX = optics.sourceCanvas.width / 2;
+      const baseY = optics.sourceCanvas.height - padBottomCm * pxPerCm;
+
+      ctx.clearRect(0, 0, optics.sourceCanvas.width, optics.sourceCanvas.height);
+      ctx.save();
+      ctx.translate(baseX, baseY);
+      ctx.scale(1, -1);
+      drawCandleModel(ctx, {
+        height: state.objectHeight * pxPerCm,
+        width: candleWidthCm * pxPerCm,
+        alpha: 1,
+        withBase: false,
+      });
+      ctx.restore();
+
+      optics.sourceMeta = {
+        pxPerCm,
+        baseX,
+        baseY,
+        widthCm,
+        heightCm,
+        widthPx: optics.sourceCanvas.width,
+        heightPx: optics.sourceCanvas.height,
+      };
+      return optics.sourceMeta;
+    }
+
+    function drawRasterImage(ctx, centerX, centerY, signedScaleY, options = {}) {
+      const meta = options.meta || renderSourceCandleRaster();
+      const scaleX = Math.abs(options.scaleX ?? signedScaleY);
+      const scaleY = signedScaleY;
+      // The source raster uses its own px/cm density; remap it to the target space when needed.
+      const pixelScale = Number.isFinite(options.targetPxPerCm)
+        ? options.targetPxPerCm / meta.pxPerCm
+        : (options.pixelScale ?? 1);
+      const finalScaleX = scaleX * pixelScale;
+      const finalScaleY = scaleY * pixelScale;
+      if (Math.abs(finalScaleX) < 1e-6 || Math.abs(finalScaleY) < 1e-6) return;
+      const source = options.sourceCanvas || optics.sourceCanvas;
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.scale(finalScaleX, finalScaleY);
+      ctx.drawImage(source, -meta.baseX, -meta.baseY);
+      ctx.restore();
+    }
+
+    function apertureSamples2D(rings = 5) {
+      // Échantillonnage d'un disque 2D par anneaux concentriques (méthode de Halton adaptée).
+      // Retourne des samples { x, y, weight } avec x,y en cm dans le plan de la lentille.
+      const R = CONFIG.aperture / 2;
+      const samples = [];
+
+      // Point central
+      samples.push({ x: 0, y: 0, weight: 1 });
+
+      for (let r = 1; r <= rings; r++) {
+        const rNorm = r / rings;
+        const rCm = rNorm * R;
+        const nPts = Math.round(6 * r);   // 6, 12, 18, 24, 30 points par anneau
+        for (let k = 0; k < nPts; k++) {
+          const angle = (2 * Math.PI * k) / nPts;
+          // Poids ∝ aire de l'anneau, réparti sur nPts points
+          // Aire de l'anneau r : π·R²·(r²-(r-1)²)/rings²
+          const w = (2 * r - 1) / nPts;  // ∝ aire anneau / nPts, à normaliser après
+          samples.push({ x: rCm * Math.cos(angle), y: rCm * Math.sin(angle), weight: w });
+        }
+      }
+
+      // Le point central reçoit un poids = aire du premier demi-anneau
+      samples[0].weight = 0.5;
+
+      // Normaliser
+      const total = samples.reduce((s, p) => s + p.weight, 0);
+      return samples.map(p => ({ ...p, weight: p.weight / total }));
+    }
+
+    function makeDiskKernel(radiusPx) {
+      const radius = Math.max(0, Math.round(radiusPx));
+      const size = radius * 2 + 1;
+      const kernel = new Float32Array(size * size);
+      const spans = [];
+
+      if (radius <= 0) {
+        kernel[0] = 1;
+        spans.push({ y: 0, x0: 0, x1: 0 });
+        return { kernel, size, radius, spans, weight: 1 };
+      }
+
+      let count = 0;
+      const r2 = radius * radius;
+      for (let y = -radius; y <= radius; y++) {
+        let spanStart = null;
+        let spanEnd = null;
+        for (let x = -radius; x <= radius; x++) {
+          if (x * x + y * y <= r2) {
+            kernel[(y + radius) * size + (x + radius)] = 1;
+            spanStart = spanStart === null ? x : spanStart;
+            spanEnd = x;
+            count++;
+          }
+        }
+        if (spanStart !== null) spans.push({ y, x0: spanStart, x1: spanEnd });
+      }
+
+      const weight = count > 0 ? 1 / count : 1;
+      for (let i = 0; i < kernel.length; i++) {
+        if (kernel[i] !== 0) kernel[i] = weight;
+      }
+
+      return { kernel, size, radius, spans, weight };
+    }
+
+    function convolveImageDataWithKernel(inputImageData, width, height, kernelData, options = {}) {
+      const input = inputImageData.data;
+      const output = new ImageData(width, height);
+      const out = output.data;
+      const exposure = options.exposure ?? 1;
+      const energyScale = options.energyScale ?? 1;
+      const radius = kernelData.radius || 0;
+
+      if (radius <= 0) {
+        for (let i = 0; i < input.length; i += 4) {
+          out[i] = clamp(input[i] * exposure, 0, 255);
+          out[i + 1] = clamp(input[i + 1] * exposure, 0, 255);
+          out[i + 2] = clamp(input[i + 2] * exposure, 0, 255);
+          out[i + 3] = clamp(input[i + 3] * energyScale, 0, 255);
+        }
+        return output;
+      }
+
+      // Defocus is modeled by a normalized disk PSF, the circle of confusion.
+      // Its weights sum to 1, so the blur redistributes light instead of
+      // dimming it. Prefix sums keep large disks responsive while dragging.
+      const stride = width + 1;
+      const prefixR = new Float32Array((height + 1) * stride);
+      const prefixG = new Float32Array((height + 1) * stride);
+      const prefixB = new Float32Array((height + 1) * stride);
+      const prefixA = new Float32Array((height + 1) * stride);
+
+      for (let y = 0; y < height; y++) {
+        let rowR = 0;
+        let rowG = 0;
+        let rowB = 0;
+        let rowA = 0;
+        for (let x = 0; x < width; x++) {
+          const src = (y * width + x) * 4;
+          const a = input[src + 3] / 255;
+          rowR += input[src] * a;
+          rowG += input[src + 1] * a;
+          rowB += input[src + 2] * a;
+          rowA += input[src + 3];
+
+          const p = (y + 1) * stride + x + 1;
+          const above = y * stride + x + 1;
+          prefixR[p] = prefixR[above] + rowR;
+          prefixG[p] = prefixG[above] + rowG;
+          prefixB[p] = prefixB[above] + rowB;
+          prefixA[p] = prefixA[above] + rowA;
+        }
+      }
+
+      const spans = kernelData.spans || [];
+      const weight = kernelData.weight || 1;
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let sumR = 0;
+          let sumG = 0;
+          let sumB = 0;
+          let sumA = 0;
+          let usedWeights = 0;
+
+          for (const span of spans) {
+            const yy = y + span.y;
+            if (yy < 0 || yy >= height) continue;
+
+            const x0 = Math.max(0, x + span.x0);
+            const x1 = Math.min(width - 1, x + span.x1);
+            if (x0 > x1) continue;
+
+            const rowA = (yy + 1) * stride + x0;
+            const rowB = (yy + 1) * stride + x1 + 1;
+            const prevA = yy * stride + x0;
+            const prevB = yy * stride + x1 + 1;
+            const rowWeight = (x1 - x0 + 1) * weight;
+            usedWeights += rowWeight;
+
+            sumR += (prefixR[rowB] - prefixR[rowA] - prefixR[prevB] + prefixR[prevA]) * weight;
+            sumG += (prefixG[rowB] - prefixG[rowA] - prefixG[prevB] + prefixG[prevA]) * weight;
+            sumB += (prefixB[rowB] - prefixB[rowA] - prefixB[prevB] + prefixB[prevA]) * weight;
+            sumA += (prefixA[rowB] - prefixA[rowA] - prefixA[prevB] + prefixA[prevA]) * weight;
+          }
+
+          if (usedWeights <= 0) continue;
+
+          // At the screen borders, only part of the disk exists in the canvas.
+          // Renormalizing by sampled weights avoids an artificial dark rim.
+          const normalize = 1 / usedWeights;
+          const alpha = clamp(sumA * normalize * energyScale, 0, 255);
+          const dst = (y * width + x) * 4;
+
+          if (alpha > 0) {
+            const premulScale = normalize * energyScale;
+            const alpha01 = alpha / 255;
+            out[dst] = clamp((sumR * premulScale / alpha01) * exposure, 0, 255);
+            out[dst + 1] = clamp((sumG * premulScale / alpha01) * exposure, 0, 255);
+            out[dst + 2] = clamp((sumB * premulScale / alpha01) * exposure, 0, 255);
+            out[dst + 3] = alpha;
+          }
+        }
+      }
+
+      return output;
+    }
+
+    function renderScreenOpticalImage() {
+      const sol = solveImage();
+      const pxPerCm = CONFIG.opticalRenderPxPerCm;
+      const widthPx = CONFIG.screenDepth * pxPerCm;
+      const heightPx = CONFIG.screenHeight * pxPerCm;
+      const sourceMeta = renderSourceCandleRaster();
+
+      const renderCtx = ensureCanvasSize(optics.screenCanvas, widthPx, heightPx);
+      renderCtx.clearRect(0, 0, optics.screenCanvas.width, optics.screenCanvas.height);
+
+      if (!Number.isFinite(sol.di) || sol.di <= 0) {
+        return optics.screenCanvas;
+      }
+
+      // 2D defocus model:
+      //   y_screen = M_eff * y_obj + D * y_ap
+      //   x_screen =                 D * x_ap
+      // with M_eff = m * x_screen / x_im and D = (x_screen - x_im) / x_im.
+      // Instead of adding many semi-transparent aperture copies, the screen
+      // image is rendered once and convolved with a normalized uniform disk.
+      // This disk is the circle of confusion: near the lens its radius tends
+      // toward the lens aperture radius.
+
+      const xScreen = state.screenX - state.lensX;
+      const xIm = sol.di;
+      const m = sol.m;
+
+      const mEff = m * xScreen / xIm;
+      const D = (xScreen - xIm) / xIm;
+
+      if (Math.abs(xIm) < 1e-6) {
+        return optics.screenCanvas;
+      }
+
+      const rawBlurRadiusPx = Math.abs(D) * (CONFIG.aperture / 2) * pxPerCm;
+      const blurRadiusPx = Math.min(rawBlurRadiusPx, CONFIG.maxBlurRadiusPx);
+
+      // Build the geometrical sharp image at the effective magnification, then
+      // spread it with a normalized disk PSF. The PSF is the 2D circle of
+      // confusion: when the screen approaches the lens, its radius tends toward
+      // the lens aperture radius.
+      //
+      // A raster image that shrinks to a sub-pixel would otherwise lose energy
+      // before the blur even runs. This scale restores the total source flux
+      // relative to the focused image; CONFIG.screenExposure is only a display
+      // exposure applied after the physical redistribution.
+      const focusedScale = Math.max(Math.abs(m), 1e-6);
+      const minRasterScale = 1 / Math.max(sourceMeta.widthPx, sourceMeta.heightPx, 1);
+      const renderScale = Math.max(Math.abs(mEff), minRasterScale);
+      const energyScale = (focusedScale * focusedScale) / (renderScale * renderScale);
+
+      const sharpCtx = ensureCanvasSize(optics.sharpCanvas, widthPx, heightPx);
+      sharpCtx.clearRect(0, 0, optics.sharpCanvas.width, optics.sharpCanvas.height);
+      drawRasterImage(
+        sharpCtx,
+        optics.sharpCanvas.width / 2,
+        optics.sharpCanvas.height / 2,
+        renderScale,
+        {
+          scaleX: renderScale,
+          targetPxPerCm: pxPerCm,
+          meta: sourceMeta,
+        }
+      );
+
+      const sharpData = sharpCtx.getImageData(0, 0, optics.sharpCanvas.width, optics.sharpCanvas.height);
+      const diskKernel = makeDiskKernel(blurRadiusPx < 0.5 ? 0 : blurRadiusPx);
+      const screenData = convolveImageDataWithKernel(
+        sharpData,
+        optics.sharpCanvas.width,
+        optics.sharpCanvas.height,
+        diskKernel,
+        {
+          exposure: CONFIG.screenExposure,
+          energyScale,
+        }
+      );
+
+      renderCtx.putImageData(screenData, 0, 0);
+      return optics.screenCanvas;
+
+    }
+
+    function drawObject(ctx) {
+      const base = worldToScene({ x: state.objectX, y: 0 });
+      const heightPx = cmToPx(state.objectHeight);
+      const widthPx = Math.max(12, heightPx * 0.26);
+
+      ctx.save();
+      ctx.translate(base.x, base.y);
+      ctx.scale(1, -1);
+      drawCandleModel(ctx, { height: heightPx, width: widthPx, alpha: 1, withBase: true });
+      ctx.restore();
+
+      for (const pt of objectPoints()) {
+        const sp = worldToScene(pt);
+        ctx.save();
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function getScreenPlaneGeometry() {
+      const ux = { x: CONFIG.screenDepth, y: 0 };
+      const uy = { x: CONFIG.screenSkew, y: CONFIG.screenHeight };
+      const origin = {
+        x: state.screenX - ux.x * 0.5 - uy.x * 0.5,
+        y: -CONFIG.screenHeight * 0.5,
+      };
+      return { ux, uy, origin };
+    }
+
+    function drawScreenPlane(ctx) {
+      const { ux, uy, origin } = getScreenPlaneGeometry();
+      const p0 = worldToScene(origin);
+      const p1 = worldToScene({ x: origin.x + ux.x, y: origin.y + ux.y });
+      const p2 = worldToScene({ x: origin.x + ux.x + uy.x, y: origin.y + ux.y + uy.y });
+      const p3 = worldToScene({ x: origin.x + uy.x, y: origin.y + uy.y });
+
+      drawImageOnScreenPlane(ctx, p0, p1, p3);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(4,7,12,0.14)';
+      ctx.strokeStyle = 'rgba(226,232,240,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath();
+      ctx.moveTo((p0.x + p3.x) / 2, (p0.y + p3.y) / 2);
+      ctx.lineTo((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawImageOnScreenPlane(ctx, p0, p1, p3) {
+      const uxPx = { x: p1.x - p0.x, y: p1.y - p0.y };
+      const uyPx = { x: p3.x - p0.x, y: p3.y - p0.y };
+      const rendered = renderScreenOpticalImage();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p1.x + uyPx.x, p1.y + uyPx.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.translate(p0.x, p0.y);
+      ctx.transform(
+        uxPx.x / CONFIG.screenDepth,
+        uxPx.y / CONFIG.screenDepth,
+        uyPx.x / CONFIG.screenHeight,
+        uyPx.y / CONFIG.screenHeight,
+        0,
+        0
+      );
+
+      const bg = ctx.createLinearGradient(0, 0, CONFIG.screenDepth, CONFIG.screenHeight);
+      bg.addColorStop(0, 'rgba(7,10,15,0.98)');
+      bg.addColorStop(1, 'rgba(16,22,33,0.98)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, CONFIG.screenDepth, CONFIG.screenHeight);
+
+      ctx.drawImage(rendered, 0, 0, CONFIG.screenDepth, CONFIG.screenHeight);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 0.14;
+      ctx.beginPath();
+      ctx.moveTo(0, CONFIG.screenHeight * 0.5);
+      ctx.lineTo(CONFIG.screenDepth, CONFIG.screenHeight * 0.5);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawEyeOnScene(ctx) {
+      const center = worldToScene({ x: state.eyeX, y: 0 });
+      const radiusPx = cmToPx(CONFIG.eyeRadius);
+      const arcCenter = { x: center.x + radiusPx * 0.62, y: center.y };
+      const a0 = Math.PI * 0.72;
+      const a1 = Math.PI * 1.28;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(241,245,249,0.92)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.88)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(arcCenter.x, arcCenter.y);
+      ctx.arc(arcCenter.x, arcCenter.y, radiusPx, a0, a1, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(241,245,249,0.9)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 7; i++) {
+        const t = a0 + (a1 - a0) * (i / 6);
+        const inner = {
+          x: arcCenter.x + Math.cos(t) * radiusPx,
+          y: arcCenter.y + Math.sin(t) * radiusPx,
+        };
+        const outer = {
+          x: arcCenter.x + Math.cos(t) * (radiusPx + 8),
+          y: arcCenter.y + Math.sin(t) * (radiusPx + 8),
+        };
+        ctx.beginPath();
+        ctx.moveTo(inner.x, inner.y);
+        ctx.lineTo(outer.x, outer.y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(center.x - radiusPx * 0.12, center.y, radiusPx * 0.18, radiusPx * 0.31, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawVirtualImage(ctx) {
+      const sol = solveImage();
+      if (!showVirtualImage.checked || !Number.isFinite(sol.di)) return;
+
+      const base = worldToScene({ x: sol.imageX, y: 0 });
+      const ghostScale = sol.m;
+
+      ctx.save();
+      ctx.globalAlpha = sol.di < 0 ? 0.42 : 0.18;
+      drawRasterImage(ctx, base.x, base.y, ghostScale, {
+        scaleX: Math.abs(ghostScale),
+        targetPxPerCm: state.camera.pxPerCm,
+      });
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = sol.di < 0 ? 'rgba(226,232,240,0.26)' : 'rgba(248,113,113,0.24)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(base.x - 22, base.y);
+      ctx.lineTo(base.x + 22, base.y);
+      ctx.stroke();
+      if (showLabels.checked) {
+        ctx.fillStyle = 'rgba(226,232,240,0.70)';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(sol.di < 0 ? 'image virtuelle' : 'image réelle', base.x + 8, base.y - 10);
+      }
+      ctx.restore();
+    }
+
+    function rayBoundsX() {
+      const { w } = sceneSize();
+      const left = sceneToWorld({ x: -40, y: 0 }).x;
+      const right = sceneToWorld({ x: w + 40, y: 0 }).x;
+      return { left, right };
+    }
+
+    function drawWorldSegment(ctx, a, b) {
+      const sa = worldToScene(a);
+      const sb = worldToScene(b);
+      ctx.beginPath();
+      ctx.moveTo(sa.x, sa.y);
+      ctx.lineTo(sb.x, sb.y);
+      ctx.stroke();
+    }
+
+    function raySlopeAtEyeForPoint(pt) {
+      const xObj = pt.x - state.lensX;
+      const xEye = state.eyeX - state.lensX;
+      const f = signedFocal();
+      const denominator = xObj - xEye * (1 + xObj / f);
+      const stableDenominator = Math.abs(denominator) < 1e-6
+        ? 1e-6 * (denominator >= 0 ? 1 : -1)
+        : denominator;
+      return pt.y / stableDenominator;
+    }
+
+    function eyeRayGeometryForPoint(pt) {
+      const sol = solveImage();
+      const eyePt = { x: state.eyeX, y: 0 };
+      const localEyeX = state.eyeX - state.lensX;
+      const slope = raySlopeAtEyeForPoint(pt);
+      const lensHit = { x: state.lensX, y: -slope * localEyeX };
+      const imagePt = Number.isFinite(sol.di) ? imagePointForObjectPoint(pt) : null;
+      return {
+        lensHit,
+        eyePt,
+        imagePt,
+        hasVirtualImage: sol.di < 0,
+        imageBeyondEye: sol.di > 0 && sol.imageX > state.eyeX,
+      };
+    }
+
+    function drawRays(ctx) {
+      const pts = objectPoints();
+      const sampleCount = clamp(Number(rayCountInput.value) || 5, 1, 15);
+      const lensYs = lensIntersectionsForPoint(sampleCount);
+      const bounds = rayBoundsX();
+      const sol = solveImage();
+      const hasVirtualImage = Number.isFinite(sol.di) && sol.di < 0;
+      const leftF = state.lensX - state.focalAbs;
+      const rightF = state.lensX + state.focalAbs;
+
+      for (const pt of pts) {
+        const imagePt = hasVirtualImage ? imagePointForObjectPoint(pt) : null;
+
+        if (showFan.checked) {
+          for (const yAtLens of lensYs) {
+            ctx.save();
+            ctx.strokeStyle = pt.color;
+            ctx.globalAlpha = 0.4;
+            ctx.lineWidth = 1.05;
+            drawWorldSegment(ctx, pt, { x: state.lensX, y: yAtLens });
+
+            const out = rayAfterLens(pt, yAtLens);
+            const end = extendLineToX(out.from, out.to, bounds.right);
+            drawWorldSegment(ctx, out.from, end);
+            if (out.virtual && imagePt) {
+              const back = extendLineToX(out.from, out.to, imagePt.x);
+              ctx.globalAlpha = 0.2;
+              ctx.setLineDash([6, 6]);
+              drawWorldSegment(ctx, out.from, back);
+            }
+            ctx.restore();
+          }
+        }
+
+        if (showEyeRay.checked) {
+          const eyeRay = eyeRayGeometryForPoint(pt);
+          ctx.save();
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = 2.1;
+          ctx.globalAlpha = 0.96;
+          ctx.setLineDash([]);
+          drawWorldSegment(ctx, pt, eyeRay.lensHit);
+
+          if (eyeRay.hasVirtualImage && eyeRay.imagePt) {
+            drawWorldSegment(ctx, eyeRay.lensHit, eyeRay.eyePt);
+            ctx.globalAlpha = 0.42;
+            ctx.setLineDash([8, 7]);
+            drawWorldSegment(ctx, eyeRay.imagePt, eyeRay.lensHit);
+          } else if (eyeRay.imageBeyondEye && eyeRay.imagePt) {
+            drawWorldSegment(ctx, eyeRay.lensHit, eyeRay.eyePt);
+            ctx.globalAlpha = 0.42;
+            ctx.setLineDash([8, 7]);
+            drawWorldSegment(ctx, eyeRay.eyePt, eyeRay.imagePt);
+          } else {
+            drawWorldSegment(ctx, eyeRay.lensHit, eyeRay.eyePt);
+          }
+          ctx.restore();
+        }
+
+        if (!showConstruction.checked) continue;
+
+        ctx.save();
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.45;
+
+        ctx.setLineDash([9, 7]);
+        ctx.globalAlpha = 0.78;
+        const parallelFrom = { x: state.lensX, y: pt.y };
+        drawWorldSegment(ctx, pt, parallelFrom);
+        const parallelTarget = state.lensType === 'conv'
+          ? { x: rightF, y: 0 }
+          : { x: leftF, y: 0 };
+        const parallelEnd = extendLineToX(parallelFrom, parallelTarget, bounds.right);
+        drawWorldSegment(ctx, parallelFrom, parallelEnd);
+        if (state.lensType === 'div') {
+          ctx.globalAlpha = 0.24;
+          const backEnd = hasVirtualImage && imagePt
+            ? parallelTarget
+            : extendLineToX(parallelFrom, parallelTarget, bounds.left);
+          drawWorldSegment(ctx, parallelFrom, backEnd);
+        } else if (hasVirtualImage && imagePt) {
+          const back = extendLineToX(parallelFrom, parallelTarget, imagePt.x);
+          ctx.globalAlpha = 0.24;
+          drawWorldSegment(ctx, parallelFrom, back);
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = pt.color;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        const centerEnd = extendLineToX(pt, { x: state.lensX, y: 0 }, bounds.right);
+        drawWorldSegment(ctx, pt, centerEnd);
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.45;
+        ctx.setLineDash([9, 7]);
+        const originFocus = state.lensType === 'conv'
+          ? { x: leftF, y: 0 }
+          : { x: rightF, y: 0 };
+        const lensHit = extendLineToX(pt, originFocus, state.lensX);
+
+        if (state.lensType === 'conv') {
+          ctx.globalAlpha = 0.78;
+          drawWorldSegment(ctx, pt, lensHit);
+          drawWorldSegment(ctx, lensHit, { x: bounds.right, y: lensHit.y });
+          if (hasVirtualImage && imagePt) {
+            ctx.globalAlpha = 0.26;
+            drawWorldSegment(ctx, lensHit, { x: imagePt.x, y: lensHit.y });
+            drawWorldSegment(ctx, originFocus, pt);
+          }
+        } else {
+          ctx.globalAlpha = 0.28;
+          const backStartX = hasVirtualImage && imagePt ? imagePt.x : bounds.left;
+          drawWorldSegment(ctx, { x: backStartX, y: lensHit.y }, lensHit);
+          ctx.globalAlpha = 0.78;
+          drawWorldSegment(ctx, pt, lensHit);
+          drawWorldSegment(ctx, lensHit, { x: bounds.right, y: lensHit.y });
+          ctx.globalAlpha = 0.26;
+          drawWorldSegment(ctx, lensHit, originFocus);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawLabels(ctx) {
+      if (!showLabels.checked) return;
+      const sol = solveImage();
+      const objectLabel = worldToScene({ x: state.objectX, y: -3.8 });
+      const lensLabel = worldToScene({ x: state.lensX, y: CONFIG.lensHeight / 2 + 2.5 });
+      const screenLabel = worldToScene({ x: state.screenX + CONFIG.screenDepth * 0.4, y: CONFIG.screenHeight / 2 + 2.6 });
+      const eyeLabel = worldToScene({ x: state.eyeX, y: -5.4 });
+
+      ctx.save();
+      ctx.fillStyle = '#dbe7f8';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Bougie', objectLabel.x - 22, objectLabel.y);
+      ctx.fillText('Lentille', lensLabel.x - 24, lensLabel.y);
+      if (showScreen.checked) ctx.fillText('Écran', screenLabel.x - 18, screenLabel.y);
+      ctx.fillText('Œil', eyeLabel.x - 12, eyeLabel.y);
+
+      const formula = Number.isFinite(sol.di)
+        ? `1/f = 1/x_{im} - 1/x_{obj}   |   x_{obj} = ${sol.po.toFixed(1)} cm   x_{im} = ${sol.pi.toFixed(1)} cm   m = ${sol.m.toFixed(2)}`
+        : `1/f = 1/x_{im} - 1/x_{obj}   |   x_{im} -> infini   |   objet au foyer`;
+      ctx.fillStyle = '#9fb0c9';
+      drawTextWithSubscripts(ctx, formula, CONFIG.sceneTextOffsetX, CONFIG.topBarPadding);
+      ctx.restore();
+    }
+
+    function drawScene() {
+      const { w, h } = sceneSize();
+      sceneCtx.clearRect(0, 0, w, h);
+      drawGrid(sceneCtx);
+      drawAxis(sceneCtx);
+      drawScaleBar(sceneCtx);
+      if (showScreen.checked) drawScreenPlane(sceneCtx);
+      drawFocalPoints(sceneCtx);
+      drawLens(sceneCtx);
+      drawRays(sceneCtx);
+      drawObject(sceneCtx);
+      drawEyeOnScene(sceneCtx);
+      drawVirtualImage(sceneCtx);
+      drawLabels(sceneCtx);
+    }
+
+    function eyeAngularProjectionPx() {
+      const { w, h } = eyeSize();
+      return Math.max(CONFIG.eyeProjectionPx, Math.min(w, h) * 1.55);
+    }
+
+    function apparentTopRaySlopeAtEye() {
+      const h = state.objectHeight;
+      const xObj = state.objectX - state.lensX;
+      const xEye = state.eyeX - state.lensX;
+      const f = signedFocal();
+      const denominator = xObj - xEye * (1 + xObj / f);
+      const stableDenominator = Math.abs(denominator) < 1e-6
+        ? 1e-6 * (denominator >= 0 ? 1 : -1)
+        : denominator;
+      return {
+        slope: h / stableDenominator,
+        denominator,
+      };
+    }
+
+    function apparentImageInEye() {
+      const sol = solveImage();
+      const meta = renderSourceCandleRaster();
+      const projectionPx = eyeAngularProjectionPx();
+      const eyeToLens = Math.max(state.eyeX - state.lensX, 1e-6);
+      const lensRadiusCm = CONFIG.lensHeight / 2;
+      const topRay = apparentTopRaySlopeAtEye();
+      const signedScale = -projectionPx * topRay.slope / (state.objectHeight * meta.pxPerCm);
+      let description = 'Vue calculée par la pente du rayon issu du haut de l’objet et arrivant dans l’œil.';
+
+      if (Math.abs(topRay.denominator) < 0.08) {
+        description = 'L’œil est sur le plan image : la taille apparente tend vers l’infini.';
+      } else if (!Number.isFinite(sol.di)) {
+        description = 'Image à l’infini : la taille est réglée par l’angle du rayon émergent.';
+      } else if (sol.di < 0) {
+        description = 'Image virtuelle vue à travers la lentille : taille obtenue par la pente du rayon arrivant à l’œil.';
+      } else if (sol.imageX > state.eyeX) {
+        description = 'Image réelle au-delà de l’œil : l’image est droite avant le croisement des rayons.';
+      } else {
+        description = 'Image réelle avant l’œil : l’image apparaît renversée après le croisement des rayons.';
+      }
+
+      return {
+        signedScale,
+        description,
+        lensRadiusPx: projectionPx * lensRadiusCm / eyeToLens,
+      };
+    }
+
+    function drawEyePanel() {
+      const { w, h } = eyeSize();
+      eyeCtx.clearRect(0, 0, w, h);
+
+      const bg = eyeCtx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, 'rgba(22,34,54,0.94)');
+      bg.addColorStop(1, 'rgba(12,20,35,0.98)');
+      eyeCtx.fillStyle = bg;
+      eyeCtx.fillRect(0, 0, w, h);
+
+      eyeCtx.save();
+      eyeCtx.strokeStyle = 'rgba(148,163,184,0.11)';
+      eyeCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 32) {
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(x, 0);
+        eyeCtx.lineTo(x, h);
+        eyeCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 32) {
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(0, y);
+        eyeCtx.lineTo(w, y);
+        eyeCtx.stroke();
+      }
+      eyeCtx.restore();
+
+      const cx = w * 0.5;
+      const cy = h * 0.56;
+      const apparent = apparentImageInEye();
+      const lensRadius = apparent.lensRadiusPx;
+
+      eyeCtx.save();
+      eyeCtx.fillStyle = 'rgba(96,165,250,0.10)';
+      eyeCtx.beginPath();
+      eyeCtx.arc(cx, cy, lensRadius * 1.18, 0, Math.PI * 2);
+      eyeCtx.fill();
+
+      const lensGrad = eyeCtx.createRadialGradient(cx - lensRadius * 0.25, cy - lensRadius * 0.35, lensRadius * 0.18, cx, cy, lensRadius);
+      lensGrad.addColorStop(0, 'rgba(224,242,254,0.82)');
+      lensGrad.addColorStop(0.38, 'rgba(125,211,252,0.42)');
+      lensGrad.addColorStop(0.72, 'rgba(59,130,246,0.22)');
+      lensGrad.addColorStop(1, 'rgba(15,23,42,0.08)');
+      eyeCtx.fillStyle = lensGrad;
+      eyeCtx.beginPath();
+      eyeCtx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+      eyeCtx.fill();
+
+      eyeCtx.strokeStyle = 'rgba(186,230,253,0.78)';
+      eyeCtx.lineWidth = 3;
+      eyeCtx.beginPath();
+      eyeCtx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+      eyeCtx.stroke();
+
+      eyeCtx.beginPath();
+      eyeCtx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+      eyeCtx.clip();
+
+      eyeCtx.save();
+      eyeCtx.translate(cx, cy);
+      eyeCtx.globalAlpha = 0.98;
+      eyeCtx.filter = 'saturate(1.08)';
+      drawRasterImage(eyeCtx, 0, 0, apparent.signedScale, { scaleX: Math.abs(apparent.signedScale) });
+      eyeCtx.restore();
+
+      eyeCtx.restore();
+      eyeDescription.textContent = apparent.description;
+    }
+
+    function updateReadouts() {
+      const sol = solveImage();
+      focalValue.textContent = state.focalAbs.toFixed(1);
+      doText.innerHTML = `x<sub>obj</sub> = ${sol.po.toFixed(1)} cm`;
+      diText.innerHTML = Number.isFinite(sol.pi)
+        ? `x<sub>im</sub> = ${sol.pi.toFixed(1)} cm`
+        : 'x<sub>im</sub> = infini';
+      mText.textContent = Number.isFinite(sol.m) ? sol.m.toFixed(2) : 'infini';
+
+      let type;
+      if (!Number.isFinite(sol.di)) {
+        type = 'image à l’infini';
+      } else if (sol.di > 0) {
+        type = sol.m < 0 ? 'réelle, renversée' : 'réelle, droite';
+      } else {
+        type = 'virtuelle, droite';
+      }
+      imageTypeText.textContent = type;
+      scaleText.textContent = `${currentGridStep()} cm par grand carreau`;
+      eyeText.innerHTML = `x<sub>œil</sub> = ${state.eyeX.toFixed(1)} cm`;
+    }
+
+    function draw() {
+      updateReadouts();
+      drawScene();
+      drawEyePanel();
+    }
+
+    function resetScene() {
+      state.lensX = 0;
+      state.lensType = 'conv';
+      state.focalAbs = 14;
+      state.objectX = -42;
+      state.objectHeight = 13;
+      state.screenX = 42;
+      state.eyeX = 74;
+      state.camera.centerX = 14;
+      state.camera.centerY = 0;
+      state.camera.pxPerCm = 9.5;
+      focalSlider.value = state.focalAbs;
+      showTopPoint.checked = true;
+      showMidPoint.checked = true;
+      showBottomPoint.checked = false;
+      showEyeRay.checked = false;
+      showScreen.checked = false;
+      showVirtualImage.checked = true;
+      document.querySelector('input[name="lensType"][value="conv"]').checked = true;
+      draw();
+    }
+
+    focalSlider.addEventListener('input', () => {
+      state.focalAbs = Number(focalSlider.value);
+      draw();
+    });
+
+    rayCountInput.addEventListener('input', draw);
+    showTopPoint.addEventListener('change', draw);
+    showMidPoint.addEventListener('change', draw);
+    showBottomPoint.addEventListener('change', draw);
+    showConstruction.addEventListener('change', draw);
+    showFan.addEventListener('change', draw);
+    showEyeRay.addEventListener('change', draw);
+    showLabels.addEventListener('change', draw);
+    showScreen.addEventListener('change', () => {
+      if (showScreen.checked) {
+        state.screenX = clamp(state.screenX, state.lensX + 7, 170);
+      }
+      draw();
+    });
+    showVirtualImage.addEventListener('change', draw);
+    resetBtn.addEventListener('click', resetScene);
+
+    document.querySelectorAll('input[name="lensType"]').forEach(el => {
+      el.addEventListener('change', () => {
+        state.lensType = document.querySelector('input[name="lensType"]:checked').value;
+        draw();
+      });
+    });
+
+    function screenPointFromEvent(ev) {
+      const rect = sceneCanvas.getBoundingClientRect();
+      return {
+        x: ev.clientX - rect.left,
+        y: ev.clientY - rect.top,
+      };
+    }
+
+    function hitTest(world) {
+      const objectTop = { x: state.objectX, y: state.objectHeight * 0.98 };
+      if (Math.hypot(world.x - objectTop.x, world.y - objectTop.y) < 2.8) return 'objectTop';
+      if (Math.abs(world.x - state.objectX) < 3.5 && world.y > -1 && world.y < state.objectHeight + 3) return 'object';
+      if (Math.abs(world.x - state.lensX) < 3.4 && Math.abs(world.y) < CONFIG.lensHeight / 2 + 2) return 'lens';
+      if (showScreen.checked && Math.abs(world.x - state.screenX) < 4.5 && Math.abs(world.y) < CONFIG.screenHeight / 2 + 3) return 'screen';
+      if (Math.hypot(world.x - state.eyeX, world.y) < CONFIG.eyeRadius + 2.8) return 'eye';
+      return null;
+    }
+
+    sceneCanvas.addEventListener('pointerdown', ev => {
+      const screenPoint = screenPointFromEvent(ev);
+      const world = sceneToWorld(screenPoint);
+      state.dragging = hitTest(world) || 'pan';
+      state.dragPointer = { screen: screenPoint, world };
+      sceneCanvas.setPointerCapture(ev.pointerId);
+    });
+
+    sceneCanvas.addEventListener('pointermove', ev => {
+      const screenPoint = screenPointFromEvent(ev);
+      const world = sceneToWorld(screenPoint);
+
+      if (!state.dragging) {
+        const hover = hitTest(world);
+        sceneCanvas.style.cursor = hover ? 'grab' : 'default';
+        return;
+      }
+
+      if (state.dragging === 'pan') {
+        const dxPx = screenPoint.x - state.dragPointer.screen.x;
+        const dyPx = screenPoint.y - state.dragPointer.screen.y;
+        state.camera.centerX -= dxPx / state.camera.pxPerCm;
+        state.camera.centerY += dyPx / state.camera.pxPerCm;
+      } else if (state.dragging === 'objectTop') {
+        state.objectHeight = clamp(world.y, 5, 24);
+      } else if (state.dragging === 'object') {
+        state.objectX = clamp(world.x, -120, state.lensX - 6);
+      } else if (state.dragging === 'lens') {
+        const maxLensX = showScreen.checked
+          ? Math.min(state.screenX - 7, state.eyeX - 10)
+          : state.eyeX - 10;
+        state.lensX = clamp(world.x, state.objectX + 6, maxLensX);
+      } else if (state.dragging === 'screen') {
+        state.screenX = clamp(world.x, state.lensX + 7, 170);
+      } else if (state.dragging === 'eye') {
+        state.eyeX = clamp(world.x, state.lensX + 10, 170);
+      }
+
+      state.dragPointer = { screen: screenPoint, world };
+      draw();
+    });
+
+    function stopDrag(ev) {
+      if (!state.dragging) return;
+      try {
+        sceneCanvas.releasePointerCapture(ev.pointerId);
+      } catch (_) {
+      }
+      state.dragging = null;
+      state.dragPointer = null;
+      sceneCanvas.style.cursor = 'default';
+    }
+
+    sceneCanvas.addEventListener('pointerup', stopDrag);
+    sceneCanvas.addEventListener('pointercancel', stopDrag);
+    sceneCanvas.addEventListener('pointerleave', () => {
+      if (!state.dragging) sceneCanvas.style.cursor = 'default';
+    });
+
+    sceneCanvas.addEventListener('wheel', ev => {
+      ev.preventDefault();
+      const rect = sceneCanvas.getBoundingClientRect();
+      const pointer = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+      const before = sceneToWorld(pointer);
+      const factor = Math.exp(-ev.deltaY * 0.0013);
+      state.camera.pxPerCm = clamp(state.camera.pxPerCm * factor, CONFIG.minZoom, CONFIG.maxZoom);
+      const after = sceneToWorld(pointer);
+      state.camera.centerX += before.x - after.x;
+      state.camera.centerY += before.y - after.y;
+      draw();
+    }, { passive: false });
+
+    resizeAll();
+    resetScene();
+  </script>
+</body>
+</html>
