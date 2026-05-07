@@ -897,7 +897,10 @@
     function drawFocalPoints(ctx) {
       const left = state.lensX - state.focalAbs;
       const right = state.lensX + state.focalAbs;
-      for (const x of [left, right]) {
+      for (const { x, label } of [
+        { x: left, label: 'F' },
+        { x: right, label: "F'" },
+      ]) {
         const p = worldToScene({ x, y: 0 });
         ctx.save();
         ctx.fillStyle = '#f472b6';
@@ -906,7 +909,7 @@
         ctx.fill();
         ctx.fillStyle = '#f5d0fe';
         ctx.font = '12px sans-serif';
-        ctx.fillText('F', p.x + 7, p.y - 8);
+        ctx.fillText(label, p.x + 7, p.y - 8);
         ctx.restore();
       }
     }
