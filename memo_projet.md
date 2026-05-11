@@ -45,9 +45,9 @@ Documents de partage :
 - Position image :
   `x_im = 1 / (1/f - 1/do)`
 - Grandissement transversal :
-  `m = x_im / x_obj = -x_im / do`
+  `gamma = x_im / x_obj = -x_im / do`
 - Hauteur image géométrique :
-  `h_im = m * h_obj`
+  `h_im = gamma * h_obj`
 - Objet au foyer objet :
   si `do = f` pour une lentille convergente, alors `x_im` tend vers l'infini.
 
@@ -73,7 +73,7 @@ Documents de partage :
   `h_ecran = h_obj * x_ecran / x_obj`.
 - Pour un objet réel à gauche et un écran à droite, cette hauteur est négative : l'image sur l'écran doit être renversée.
 - Le rendu de l'écran 2D modélise la défocalisation par une PSF disque uniforme normalisée, aussi appelée cercle de confusion, plutôt que par un flou gaussien.
-- L'image nette temporaire est dessinée avec le grandissement effectif `m_eff = m * x_ecran / x_im`.
+- L'image nette temporaire est dessinée avec le grandissement effectif `gamma_eff = gamma * x_ecran / x_im`.
 - Le rayon du disque de confusion vaut `abs((x_ecran - x_im) / x_im) * ouverture / 2`.
 - Quand l'écran se rapproche de la lentille, la taille de la tache tend vers la taille de l'ouverture de la lentille, au lieu de s'écraser en ligne ou de disparaître.
 - Le noyau disque doit être normalisé pour conserver approximativement l'énergie lumineuse totale ; `screenExposure` est seulement un réglage d'affichage, pas une correction physique dépendante de la distance.

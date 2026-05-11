@@ -424,7 +424,7 @@
             <div class="kpi">
               <div><strong>Objet</strong><span id="doText"></span></div>
               <div><strong>Image</strong><span id="diText"></span></div>
-              <div><strong>Grandissement</strong><span id="mText"></span></div>
+              <div><strong>Grandissement γ</strong><span id="gammaText"></span></div>
               <div><strong>Type d'image</strong><span id="imageTypeText"></span></div>
               <div><strong>Échelle à l'écran</strong><span id="scaleText"></span></div>
               <div><strong>Position de l'œil</strong><span id="eyeText"></span></div>
@@ -464,7 +464,7 @@
     const focalValue = document.getElementById('focalValue');
     const doText = document.getElementById('doText');
     const diText = document.getElementById('diText');
-    const mText = document.getElementById('mText');
+    const gammaText = document.getElementById('gammaText');
     const imageTypeText = document.getElementById('imageTypeText');
     const scaleText = document.getElementById('scaleText');
     const eyeText = document.getElementById('eyeText');
@@ -681,12 +681,12 @@
       } else {
         di = 1 / (1 / f - 1 / doDist);
       }
-      const m = Number.isFinite(di) ? -di / doDist : Infinity;
+      const gamma = Number.isFinite(di) ? -di / doDist : Infinity;
       return {
         f,
         doDist,
         di,
-        m,
+        gamma,
         po: state.objectX - state.lensX,
         pi: di,
         imageX: state.lensX + di,
@@ -698,7 +698,7 @@
       if (!Number.isFinite(sol.di)) return null;
       return {
         x: sol.imageX,
-        y: sol.m * pt.y,
+        y: sol.gamma * pt.y,
       };
     }
 
@@ -1227,9 +1227,9 @@
       }
 
       // 2D defocus model:
-      //   y_screen = M_eff * y_obj + D * y_ap
+      //   y_screen = gamma_eff * y_obj + D * y_ap
       //   x_screen =                 D * x_ap
-      // with M_eff = m * x_screen / x_im and D = (x_screen - x_im) / x_im.
+      // with gamma_eff = gamma * x_screen / x_im and D = (x_screen - x_im) / x_im.
       // Instead of adding many semi-transparent aperture copies, the screen
       // image is rendered once and convolved with a normalized uniform disk.
       // This disk is the circle of confusion: near the lens its radius tends
@@ -1237,9 +1237,9 @@
 
       const xScreen = state.screenX - state.lensX;
       const xIm = sol.di;
-      const m = sol.m;
+      const gamma = sol.gamma;
 
-      const mEff = m * xScreen / xIm;
+      const gammaEff = gamma * xScreen / xIm;
       const D = (xScreen - xIm) / xIm;
 
       if (Math.abs(xIm) < 1e-6) {
@@ -1258,9 +1258,9 @@
       // before the blur even runs. This scale restores the total source flux
       // relative to the focused image; CONFIG.screenExposure is only a display
       // exposure applied after the physical redistribution.
-      const focusedScale = Math.max(Math.abs(m), 1e-6);
+      const focusedScale = Math.max(Math.abs(gamma), 1e-6);
       const minRasterScale = 1 / Math.max(sourceMeta.widthPx, sourceMeta.heightPx, 1);
-      const renderScale = Math.max(Math.abs(mEff), minRasterScale);
+      const renderScale = Math.max(Math.abs(gammaEff), minRasterScale);
       const energyScale = (focusedScale * focusedScale) / (renderScale * renderScale);
 
       const sharpCtx = ensureCanvasSize(optics.sharpCanvas, widthPx, heightPx);
@@ -1447,7 +1447,7 @@
       if (!showVirtualImage.checked || !Number.isFinite(sol.di)) return;
 
       const base = worldToScene({ x: sol.imageX, y: 0 });
-      const ghostScale = sol.m;
+      const ghostScale = sol.gamma;
 
       ctx.save();
       ctx.globalAlpha = sol.di < 0 ? 0.42 : 0.18;
@@ -1661,7 +1661,7 @@
       ctx.fillText('Œil', eyeLabel.x - 12, eyeLabel.y);
 
       const formula = Number.isFinite(sol.di)
-        ? `1/f = 1/x_{im} - 1/x_{obj}   |   x_{obj} = ${sol.po.toFixed(1)} cm   x_{im} = ${sol.pi.toFixed(1)} cm   m = ${sol.m.toFixed(2)}`
+        ? `1/f = 1/x_{im} - 1/x_{obj}   |   x_{obj} = ${sol.po.toFixed(1)} cm   x_{im} = ${sol.pi.toFixed(1)} cm   γ = ${sol.gamma.toFixed(2)}`
         : `1/f = 1/x_{im} - 1/x_{obj}   |   x_{im} -> infini   |   objet au foyer`;
       ctx.fillStyle = '#9fb0c9';
       drawTextWithSubscripts(ctx, formula, CONFIG.sceneTextOffsetX, CONFIG.topBarPadding);
@@ -1809,13 +1809,13 @@
       diText.innerHTML = Number.isFinite(sol.pi)
         ? `x<sub>im</sub> = ${sol.pi.toFixed(1)} cm`
         : 'x<sub>im</sub> = infini';
-      mText.textContent = Number.isFinite(sol.m) ? sol.m.toFixed(2) : 'infini';
+      gammaText.textContent = Number.isFinite(sol.gamma) ? sol.gamma.toFixed(2) : 'infini';
 
       let type;
       if (!Number.isFinite(sol.di)) {
         type = 'image à l’infini';
       } else if (sol.di > 0) {
-        type = sol.m < 0 ? 'réelle, renversée' : 'réelle, droite';
+        type = sol.gamma < 0 ? 'réelle, renversée' : 'réelle, droite';
       } else {
         type = 'virtuelle, droite';
       }
