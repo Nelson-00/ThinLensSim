@@ -482,9 +482,7 @@
       screenExposure: 1.0,
       maxBlurRadiusPx: 100,
       eyeProjectionPx: 180,
-      topBarPadding: 24,
       bottomBarPadding: 26,
-      sceneTextOffsetX: 176,
     };
 
     const state = {
@@ -612,46 +610,6 @@
       ctx.lineTo(x, y + rr);
       ctx.quadraticCurveTo(x, y, x + rr, y);
       ctx.closePath();
-    }
-
-    function drawTextWithSubscripts(ctx, text, x, y) {
-      const baseFont = ctx.font;
-      const fontMatch = /(\d+(?:\.\d+)?)px/.exec(baseFont);
-      const baseSize = fontMatch ? Number(fontMatch[1]) : 14;
-      const subFont = baseFont.replace(/(\d+(?:\.\d+)?)px/, `${(baseSize * 0.72).toFixed(2)}px`);
-      const subOffset = baseSize * 0.26;
-      const subscriptPattern = /([A-Za-zÀ-ÿŒœ]+)_\{([^}]+)\}/g;
-      let cursorX = x;
-      let lastIndex = 0;
-      let match;
-
-      while ((match = subscriptPattern.exec(text))) {
-        const prefix = text.slice(lastIndex, match.index);
-        if (prefix) {
-          ctx.font = baseFont;
-          ctx.fillText(prefix, cursorX, y);
-          cursorX += ctx.measureText(prefix).width;
-        }
-
-        const base = match[1];
-        ctx.font = baseFont;
-        ctx.fillText(base, cursorX, y);
-        cursorX += ctx.measureText(base).width;
-
-        const sub = match[2];
-        ctx.font = subFont;
-        ctx.fillText(sub, cursorX, y + subOffset);
-        cursorX += ctx.measureText(sub).width + 1;
-        lastIndex = subscriptPattern.lastIndex;
-      }
-
-      const suffix = text.slice(lastIndex);
-      if (suffix) {
-        ctx.font = baseFont;
-        ctx.fillText(suffix, cursorX, y);
-      }
-
-      ctx.font = baseFont;
     }
 
     function allObjectPoints() {
@@ -1646,7 +1604,6 @@
 
     function drawLabels(ctx) {
       if (!showLabels.checked) return;
-      const sol = solveImage();
       const objectLabel = worldToScene({ x: state.objectX, y: -3.8 });
       const lensLabel = worldToScene({ x: state.lensX, y: CONFIG.lensHeight / 2 + 2.5 });
       const screenLabel = worldToScene({ x: state.screenX + CONFIG.screenDepth * 0.4, y: CONFIG.screenHeight / 2 + 2.6 });
@@ -1659,12 +1616,6 @@
       ctx.fillText('Lentille', lensLabel.x - 24, lensLabel.y);
       if (showScreen.checked) ctx.fillText('Écran', screenLabel.x - 18, screenLabel.y);
       ctx.fillText('Œil', eyeLabel.x - 12, eyeLabel.y);
-
-      const formula = Number.isFinite(sol.di)
-        ? `1/f = 1/x_{im} - 1/x_{obj}   |   x_{obj} = ${sol.po.toFixed(1)} cm   x_{im} = ${sol.pi.toFixed(1)} cm   γ = ${sol.gamma.toFixed(2)}`
-        : `1/f = 1/x_{im} - 1/x_{obj}   |   x_{im} -> infini   |   objet au foyer`;
-      ctx.fillStyle = '#9fb0c9';
-      drawTextWithSubscripts(ctx, formula, CONFIG.sceneTextOffsetX, CONFIG.topBarPadding);
       ctx.restore();
     }
 
